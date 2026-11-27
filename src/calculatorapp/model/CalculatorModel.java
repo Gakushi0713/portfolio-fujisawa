@@ -18,6 +18,7 @@ public class CalculatorModel {
     private BigDecimal leftValue = null;
     private Operator currentOperator = null;
     private String displayText = "0";
+    private boolean justCleared = false;
 
     /**
      * CalculatorModelを生成する。
@@ -37,6 +38,9 @@ public class CalculatorModel {
         if (state == InputState.ERROR) {
             return;
         }
+
+        justCleared = false;
+
         if (state == InputState.READY
                 || state == InputState.INPUT_OPERATOR) {
 
@@ -79,9 +83,22 @@ public class CalculatorModel {
             return;
         }
 
-        // 数値入力中でなければ入力できない
-        if (state == InputState.READY) {
+        // Cボタン直後は小数点入力は無視
+        if (justCleared) {
             return;
+        }
+
+        // 初期状態の場合「0.」から開始
+        if (state == InputState.READY) {
+            currentInput = "0.";
+            state = InputState.INPUT_NUMBER;
+            updateDisplay();
+            return;
+        }
+
+        // マイナスのみ入力されている場合
+        if (currentInput.equals("-")) {
+            currentInput = "-0.";
         }
 
         // 小数点がすでにある場合、入力しない
@@ -120,6 +137,8 @@ public class CalculatorModel {
             currentInput = "-";
             state = InputState.INPUT_NUMBER;
 
+            justCleared = false;
+
             updateDisplay();
             return;
         }
@@ -149,6 +168,11 @@ public class CalculatorModel {
 
             default:
                 return;
+        }
+
+        if (state == InputState.INPUT_NUMBER
+                && currentInput.equals("-")) {
+            return;
         }
 
         // 数値入力中
@@ -237,6 +261,8 @@ public class CalculatorModel {
         leftValue = null;
         currentOperator = null;
         state = InputState.READY;
+
+        justCleared = true;
 
         updateDisplay();
     }
