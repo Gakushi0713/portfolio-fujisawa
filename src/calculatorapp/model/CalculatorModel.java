@@ -12,13 +12,15 @@ import calculatorapp.util.FormatterUtil;
  * クリア処理などのロジックを担当する。
  */
 public class CalculatorModel {
+    // 入力可能な最大桁数
+    private static final int MAX_INPUT_DIGITS = 8;
 
     private InputState state = InputState.READY;
     private String currentInput = "0";
     private BigDecimal leftValue = null;
     private Operator currentOperator = null;
     private String displayText = "0";
-    private boolean justCleared = false;
+    private boolean justCalculated = false;
 
     /**
      * CalculatorModelを生成する。
@@ -38,8 +40,8 @@ public class CalculatorModel {
         if (state == InputState.ERROR) {
             return;
         }
-
-        justCleared = false;
+        // 新しい数字入力が始まったら計算結果直後の状態を解除
+        justCalculated = false;
 
         if (state == InputState.READY
                 || state == InputState.INPUT_OPERATOR) {
@@ -52,11 +54,14 @@ public class CalculatorModel {
         }
 
         if (state == InputState.INPUT_NUMBER) {
-
+            // -0 の後の数字入力は無視
+            if (currentInput.equals("-0")) {
+                return;
+            }
             // 数字部分が8桁以上の時、入力しない
             if (currentInput.replace(".", "")
                     .replace("-", "")
-                    .length() >= 8) {
+                    .length() >= MAX_INPUT_DIGITS) {
                 return;
             }
 
@@ -79,12 +84,11 @@ public class CalculatorModel {
      */
     public void appendDot() {
 
-        if (state == InputState.ERROR) {
+        // 計算結果表示直後の小数点入力は無視
+        if (justCalculated) {
             return;
         }
-
-        // Cボタン直後は小数点入力は無視
-        if (justCleared) {
+        if (state == InputState.ERROR) {
             return;
         }
 
@@ -101,19 +105,14 @@ public class CalculatorModel {
             currentInput = "-0.";
         }
 
-        // 小数点がすでにある場合、入力しない
-        if (state == InputState.INPUT_NUMBER) {
+        // 小数点がまだ入力されていない場合
 
-            if (currentInput.equals("-")) {
-                currentInput += "0.";
-            } else if (!currentInput.contains(".")) {
-
-                currentInput += ".";
-            }
-
-            // 表示更新
-            updateDisplay();
+        else if (!currentInput.contains(".")) {
+            currentInput += ".";
         }
+
+        // 表示更新
+        updateDisplay();
     }
 
     /**
@@ -130,14 +129,22 @@ public class CalculatorModel {
         /*
          * 初期状態で「-」が押された場合、
          * 演算子ではなく負号として入力開始
+         * 計算結果表示直後は除外する
          */
         if (state == InputState.READY
-                && operator.equals("-")) {
+                && operator.equals("-")
+                && !justCalculated) {
 
             currentInput = "-";
             state = InputState.INPUT_NUMBER;
 
-            justCleared = false;
+            // -0 の後の演算子入力は無視
+            if (state == InputState.INPUT_NUMBER
+                    && currentInput.equals("-0")) {
+                return;
+            }
+
+            justCalculated = false;
 
             updateDisplay();
             return;
@@ -169,9 +176,37 @@ public class CalculatorModel {
             default:
                 return;
         }
+        /*
+         * 計算結果表示直後に演算子が入力された場合
+         * 計算結果を次の計算の左辺として使用する
+         */
+        if (justCalculated) {
 
+            leftValue = new BigDecimal(currentInput);
+            currentOperator = op;
+
+            state = InputState.INPUT_OPERATOR;
+            justCalculated = false;
+
+            updateDisplay();
+            return;
+        }
+
+        // マイナス記号だけ入力されている場合は無視
         if (state == InputState.INPUT_NUMBER
                 && currentInput.equals("-")) {
+            return;
+        }
+
+        // 小数点直後の演算子入力は無視
+        if (state == InputState.INPUT_NUMBER
+                && currentInput.endsWith(".")) {
+            return;
+        }
+
+        // -0入力後の演算子入力は無視
+        if (state == InputState.INPUT_NUMBER
+                && currentInput.equals("-0")) {
             return;
         }
 
@@ -249,7 +284,7 @@ public class CalculatorModel {
         leftValue = null;
         currentOperator = null;
         state = InputState.READY;
-
+        justCalculated = true;
         updateDisplay();
     }
 
@@ -261,8 +296,7 @@ public class CalculatorModel {
         leftValue = null;
         currentOperator = null;
         state = InputState.READY;
-
-        justCleared = true;
+        justCalculated = false;
 
         updateDisplay();
     }
